@@ -37,7 +37,17 @@ main figcaption,.thumbcaption{font-size:13px;color:#54595d}
 .cx{background:#f8f9fa;border:1px solid #eaecf0;padding:10px 14px;margin:18px 0}
 .cx b{display:block;margin-bottom:2px}
 .cx a{display:inline-block;padding:5px 0;margin-right:18px}
-.home{text-align:center;padding-top:15vh}
+.home{text-align:center;padding:20px 0 12px}
+.cadre{border:1px solid #c8ccd1;padding:4px 14px 12px;margin:0 0 16px}
+.cadre::after{content:"";display:block;clear:both}
+.cadre h2{font-size:21px;margin-top:8px}
+.cadre figure,.cadre .floatright,.cadre .floatleft{float:right;margin:4px 0 8px 14px;max-width:45%}
+.cadre ul{padding-left:20px;margin:8px 0}
+.cadre .liste-horizontale ul{display:inline;padding:0;margin:0}
+.cadre .liste-horizontale li{display:inline}
+.cadre .liste-horizontale li+li::before{content:" · "}
+.cadre .accueil-actualites-necrologie>ul>li{display:block}
+.cadre .accueil-actualites-necrologie>ul>li+li::before{content:none}
 .home h1{border:0;font-size:36px;margin-bottom:0}
 footer{border-top:1px solid #c8ccd1;background:#f8f9fa;color:#54595d;font-size:12px;padding:16px}
 #set{position:fixed;inset:0;background:#fff;overflow:auto;padding:20px;z-index:9}
@@ -197,7 +207,7 @@ async function build(art,st){
   const force=st.on&&st.k<letters().length;
   const d=clean(art.text,force);
   if(!force){
-    d.querySelectorAll('a').forEach(a=>{const t=target(a);if(t){a.dataset.t=t;a.href='#';a.removeAttribute('title')}else a.replaceWith(...a.childNodes)});
+    plug(d);
     intro(d);
     return d;
   }
@@ -296,9 +306,25 @@ async function show(st,y=0){
   finally{if(me===turn)$('bar').className=''}
 }
 function go(st){save();st.d=((history.state&&history.state.d)||0)+1;try{history.pushState(st,'')}catch(e){}show(st)}
+const plug=d=>d.querySelectorAll('a').forEach(a=>{const t=target(a);if(t){a.dataset.t=t;a.href='#';a.removeAttribute('title')}else a.replaceWith(...a.childNodes)});
+/* Les rubriques du jour du vrai accueil. Sans réseau, l'accueil reste simplement nu */
+async function daily(me){
+  try{
+    const r=await api({action:'parse',page:'Wikipédia:Accueil principal',prop:'text',redirects:1,disableeditsection:1});
+    if(me!==turn||!r.parse)return;
+    const d=clean(r.parse.text);
+    d.querySelectorAll('.nomobile,.accueil_2017_pied').forEach(e=>e.remove());
+    plug(d);
+    const blocks=[...d.querySelectorAll('.accueil_2017_cadre')].map(c=>{const b=document.createElement('section');b.className='cadre';b.append(...c.childNodes);return b});
+    if(!blocks.length)return;
+    $('m').append(...d.querySelectorAll('style'),...blocks);
+    $('src').textContent='Textes de Wikipédia, CC BY-SA 4.0. Lecteur non officiel, présentation et liens adaptés.';
+  }catch(e){}
+}
 function home(){
-  turn++;S=null;$('bar').className='';$('q').value='';document.title='Encyclopédie';$('src').textContent='';
+  const me=++turn;S=null;$('bar').className='';$('q').value='';document.title='Encyclopédie';$('src').textContent='';
   $('m').innerHTML='<div class="home"><h1>Wikipédia</h1><p>L’encyclopédie libre</p></div>';
+  scrollTo(0,0);daily(me);
 }
 $('f').onsubmit=e=>{
   e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('q').value='';
@@ -307,7 +333,9 @@ $('f').onsubmit=e=>{
 $('m').onclick=e=>{
   if(out)return;
   const a=e.target.closest('a');if(!a)return;e.preventDefault();
-  if(!a.dataset.t||!S||$('bar').className)return;
+  if(!a.dataset.t||$('bar').className)return;
+  /* Depuis l'accueil, un article s'ouvre comme un thème cherché : le tour n'est pas activé */
+  if(!S)return go({t:a.dataset.t,on:false,k:0,used:[],theme:a.dataset.t,r:cfg.r});
   const n={...S,t:a.dataset.t};delete n.y;
   if(!S.on){n.on=!!letters();n.k=0;n.used=[];n.r=cfg.r;n.theme=S.t}
   else if(S.k<letters().length){n.k=S.k+1;n.used=[...S.used,a.textContent];if(n.k===letters().length)return finish(n.t,cfg.f)}
