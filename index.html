@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Encyclopédie</title>
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#fff;color:#202122;font:16px/1.65 -apple-system,Roboto,"Segoe UI",Arial,sans-serif}
+a{color:#36c;text-decoration:none}
+header{display:flex;align-items:center;gap:12px;padding:8px 16px;background:#fff;border-bottom:1px solid #c8ccd1}
+#logo{font:21px/40px "Linux Libertine",Georgia,"Noto Serif",serif;color:#202122;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+form{flex:1;display:flex;min-width:0}
+#q{flex:1;min-width:0;height:40px;font:inherit;padding:0 10px;border:1px solid #a2a9b1;border-radius:2px 0 0 2px;background:#fff;color:#202122}
+#q:focus{outline:2px solid #36c;outline-offset:-2px}
+form button{height:40px;padding:0 14px;font:inherit;border:1px solid #a2a9b1;border-left:0;background:#f8f9fa;color:#202122;border-radius:0 2px 2px 0}
+#bar{height:3px;overflow:hidden}
+#bar.on::after{content:"";display:block;height:3px;width:35%;background:#36c;animation:b 1.1s linear infinite}
+@keyframes b{from{transform:translateX(-100%)}to{transform:translateX(300%)}}
+main{padding:12px 16px 40px;max-width:760px;margin:auto;overflow-wrap:break-word}
+main h1,main h2{font-family:"Linux Libertine",Georgia,"Noto Serif",serif;font-weight:400;line-height:1.3}
+main h1{font-size:29px;margin:8px 0 12px;padding-bottom:6px;border-bottom:1px solid #c8ccd1}
+main h2{font-size:24px;margin:28px 0 8px;padding-bottom:4px;border-bottom:1px solid #eaecf0}
+main h3{font-size:18px;margin:20px 0 4px}
+main p{margin:8px 0 14px}
+main img{max-width:100%;height:auto}
+main table{max-width:100%;display:block;overflow-x:auto;border-collapse:collapse;font-size:14px}
+main .infobox,main .infobox_v2,main .infobox_v3{width:100%!important;float:none!important;margin:0 0 16px!important;background:#f8f9fa;border:1px solid #eaecf0;padding:8px}
+main .infobox_v3 table{display:table;width:100%}
+main th{text-align:left;padding:4px 8px 4px 0;vertical-align:top}
+main td{padding:4px 0;vertical-align:top}
+main figure{margin:12px 0;padding:0}
+main figcaption,.thumbcaption{font-size:13px;color:#54595d}
+.bandeau-container,.navbox,.navbox-container,.mw-editsection,.noprint,.homonymie,.toc,.bandeau-portail,.mw-empty-elt{display:none!important}
+.cx{background:#f8f9fa;border:1px solid #eaecf0;padding:10px 14px;margin:18px 0}
+.cx b{display:block;margin-bottom:2px}
+.cx a{display:inline-block;padding:5px 0;margin-right:18px}
+.home{text-align:center;padding-top:15vh}
+.home h1{border:0;font-size:36px;margin-bottom:0}
+footer{border-top:1px solid #c8ccd1;background:#f8f9fa;color:#54595d;font-size:12px;padding:16px}
+#set{position:fixed;inset:0;background:#fff;overflow:auto;padding:20px;z-index:9}
+#set[hidden]{display:none}
+#set label{display:block;font-weight:600;margin:16px 0 4px}
+#set input,#set select{width:100%;height:46px;font:inherit;padding:0 10px;border:1px solid #a2a9b1;border-radius:4px;background:#fff;color:#202122}
+#set .ck{display:flex;gap:10px;align-items:center}
+#set .ck input{width:22px;height:22px;flex:none}
+#set button{min-height:46px;font:inherit;padding:0 16px;margin:16px 8px 0 0;border-radius:4px;border:1px solid #a2a9b1;background:#f8f9fa;color:#202122}
+#set button.p{background:#36c;border-color:#36c;color:#fff}
+#set small{display:block;color:#54595d;margin-top:6px}
+</style>
+</head>
+<body>
+<header><div id="logo">Wikipédia</div>
+<form id="f"><input id="q" type="text" enterkeyhint="search" autocomplete="off" placeholder="Rechercher" aria-label="Rechercher"><button>OK</button></form></header>
+<div id="bar"></div>
+<main id="m"></main>
+<footer><span id="src"></span> <span id="ver"></span></footer>
+
+<div id="set" hidden>
+<h2>Réglages du tour</h2>
+<label for="sw">Mot ou prénom à révéler</label><input id="sw" autocomplete="off" autocapitalize="words" maxlength="14">
+<label for="sr">Rang de la lettre dans chaque mot</label><select id="sr"></select>
+<small id="info"></small>
+<label class="ck"><input id="sf" type="checkbox"> Finir sur le vrai Wikipédia et effacer les réglages</label>
+<small>Décoche pour répéter sans ressaisir le mot.</small>
+<button class="p" id="ok">Enregistrer et recommencer</button><button id="no">Fermer</button>
+<div id="linkbox"><button id="cp">Copier le lien préparé</button><small>Ce lien ouvre la page déjà réglée sur un autre téléphone. Le mot disparaît de l'adresse dès l'ouverture.</small></div>
+<button id="wipe">Tout effacer et passer au vrai Wikipédia</button>
+</div>
+
+<script>
+'use strict';
+const API='https://fr.wikipedia.org/w/api.php';
+const $=id=>document.getElementById(id);
+const KEY='enc';
+
+/* ---------- Réglages ---------- */
+let cfg={w:'',r:3,f:1};
+const store=(s,v)=>{try{return v===undefined?JSON.parse(window[s].getItem(KEY)):v===null?window[s].removeItem(KEY):window[s].setItem(KEY,JSON.stringify(v))}catch(e){return null}};
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
+const plain=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase();
+const letters=()=>plain(cfg.w).replace(/Œ/g,'OE').replace(/Æ/g,'AE').replace(/[^A-Z]/g,'');
+function setRank(n){cfg.r=n;$('ver').textContent='v1.'+n}
+
+/* ---------- Wikipédia ---------- */
+const cache=new Map();
+function api(p,ms=12000){
+  const u=API+'?'+new URLSearchParams({format:'json',formatversion:2,origin:'*',...p});
+  if(!cache.has(u)){
+    const job=(async()=>{
+      for(let i=0;;i++){
+        const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+        try{
+          const r=await fetch(u,{signal:c.signal});
+          if(r.ok){const j=await r.json();if(!/too-busy|ratelimited|maxlag/.test(j.error&&j.error.code||''))return j}
+          if(i>=3)throw Error('HTTP '+r.status);
+          await new Promise(k=>setTimeout(k,1000*Math.min(5,+r.headers.get('retry-after')||i+1)));
+        }finally{clearTimeout(t)}
+      }})();
+    job.catch(()=>cache.delete(u));
+    cache.set(u,job);
+  }
+  return cache.get(u);
+}
+async function article(title){
+  const get=t=>api({action:'parse',page:t,prop:'text',redirects:1,disableeditsection:1,disabletoc:1});
+  let r=await get(title);
+  if(r.error){
+    const s=await api({action:'query',list:'search',srsearch:title,srlimit:1,srprop:''});
+    const hit=s.query&&s.query.search[0];
+    if(!hit)return null;
+    r=await get(hit.title);
+    if(r.error)return null;
+  }
+  return r.parse;
+}
+
+/* ---------- Choix des mots ---------- */
+const CLASS={A:'aàâä',C:'cç',E:'eéèêë',I:'iîï',O:'oôö',U:'uùûü',Y:'yÿ',N:'nñ'};
+const shown=t=>t.replace(/\s*\(.*\)$/,'');
+/* Un seul mot, facile à écrire sur une ardoise, avec la bonne lettre au bon rang */
+function fits(word,letter,rank){
+  const w=word.normalize('NFC');
+  if(w.length>18||w.length<Math.max(4,rank))return false;
+  if(!/^[\p{L}]+(-[\p{L}]+)*$/u.test(w)||/[œæ-]/i.test(w.slice(0,rank)))return false;
+  return w!==w.toUpperCase()&&plain(w[rank-1])===letter;
+}
+const titles=(r,L,R)=>((r.query&&r.query.search)||[]).map(x=>x.title).filter(t=>!/homonymie/.test(t)&&fits(shown(t),L,R));
+/* Rapide (environ 1 s) : les 500 articles les plus proches, triés ensuite ici */
+const near=(t,L,R)=>api({action:'query',list:'search',srsearch:'morelike:'+t,srlimit:500,srnamespace:0,srprop:''},8000).then(r=>titles(r,L,R)).catch(()=>[]);
+/* Lent (environ 20 s) : cherche la lettre dans les titres. Réservé aux lettres rares et lancé d'avance */
+const deep=(t,L,R)=>api({action:'query',list:'search',srsearch:(t?`morelikethis:"${t.replace(/"/g,'')}" `:'')+`intitle:/^${'.'.repeat(R-1)}[${CLASS[L]||L.toLowerCase()}][^ ]*( \\(.*)?$/i`,srlimit:50,srnamespace:0,srprop:''},40000).then(r=>titles(r,L,R)).catch(()=>[]);
+let stock={},prep=0;
+/* Pendant que le magicien montre l'article du thème, on prépare les lettres qui manqueraient */
+async function prepare(theme,R){
+  const me=++prep;stock={};
+  for(const L of new Set(letters())){
+    if((await near(theme,L,R)).length>=6)continue;
+    if(me!==prep)return;
+    const job=deep(theme,L,R).then(async o=>o.length>=6?o:o.concat(await deep('',L,R)));
+    stock[L+R]=job;await job;
+    if(me!==prep)return;
+  }
+}
+const within=(p,ms)=>Promise.race([p,new Promise(k=>setTimeout(()=>k([]),ms))]);
+const STOP=new Set('avait avaient étaient était aussi autre autres celle celles celui cette comme contre dans depuis donc elles encore entre leurs mais même mêmes moins notamment parfois pendant plusieurs pour quand quelques selon seulement sont sous souvent surtout toute toutes tous très avant après alors ainsi aucun aucune avoir être faire peuvent peut doit doivent parce puis sans vers chaque certains certaines dont lequel laquelle lesquels lesquelles permet permettent généralement étant ayant ensuite cependant toutefois autant quant celles lorsque lorsqu également'.split(' '));
+async function existing(words){
+  const map=new Map();
+  const packs=[];
+  for(let i=0;i<Math.min(words.length,100);i+=50)packs.push(words.slice(i,Math.min(i+50,100)));
+  await Promise.all(packs.map(async pk=>{
+    const r=await api({action:'query',titles:pk.join('|'),redirects:1,prop:'pageprops',ppprop:'disambiguation'},8000);
+    const q=r.query||{},to={};
+    for(const x of [...(q.normalized||[]),...(q.redirects||[])])to[x.from]=x.to;
+    const good=new Set((q.pages||[]).filter(p=>!p.missing&&!p.invalid&&!p.pageprops&&!p.title.includes('(')).map(p=>p.title));
+    for(const w of pk){let t=w,n=0;while(to[t]&&n++<4)t=to[t];if(good.has(t))map.set(w,t)}
+  })).catch(()=>{});
+  return map;
+}
+
+/* ---------- Page ---------- */
+const target=a=>{
+  const h=a.getAttribute('href')||'';
+  if(!h.startsWith('/wiki/'))return null;
+  let t;try{t=decodeURIComponent(h.slice(6).split('#')[0]).replace(/_/g,' ')}catch(e){return null}
+  return /^[^ :]+:[^ ]/.test(t)||a.classList.contains('new')?null:t;
+};
+function link(t,text){const a=document.createElement('a');a.href='#';a.dataset.t=t;a.textContent=text;return a}
+
+function clean(html,forced){
+  const d=new DOMParser().parseFromString(html,'text/html').body;
+  d.querySelectorAll('script,iframe,form,audio,video,.mw-editsection,.navbox,.navbox-container,.bandeau-container,.homonymie,.bandeau-portail,.noprint,#toc').forEach(e=>e.remove());
+  d.querySelectorAll('img').forEach(i=>{for(const k of ['src','srcset']){const v=i.getAttribute(k);if(v)i.setAttribute(k,v.replace(/(^|\s)\/\//g,'$1https://'))}i.loading='lazy'});
+  if(forced){
+    d.querySelectorAll('sup.reference,.references-small,.references,ol.references,.mw-references-wrap').forEach(e=>e.remove());
+    /* Les sections de fin (notes, bibliographie, liens externes) n'apportent que des liens gênants */
+    d.querySelectorAll('h2').forEach(h=>{
+      if(!/^(notes|références|voir aussi|bibliographie|liens externes|annexes|articles connexes|sources)/i.test(h.textContent.trim()))return;
+      const top=h.closest('.mw-heading')||h;let n=top.nextElementSibling;
+      while(n&&!n.matches('h2,.mw-heading2')){const k=n.nextElementSibling;n.remove();n=k}
+      top.remove();
+    });
+  }
+  return d;
+}
+/* Comme sur Wikipédia mobile, le premier paragraphe passe avant l'encadré */
+function intro(d){
+  const root=d.querySelector('.mw-parser-output')||d,p=[...root.children].find(e=>e.tagName==='P'&&e.textContent.trim().length>40);
+  const box=root.querySelector('.infobox,.infobox_v2,.infobox_v3');
+  if(p&&box&&box.compareDocumentPosition(p)&4&&!box.contains(p))box.before(p);
+  return p;
+}
+async function build(art,st){
+  const force=st.on&&st.k<letters().length;
+  const d=clean(art.text,force);
+  if(!force){
+    d.querySelectorAll('a').forEach(a=>{const t=target(a);if(t){a.dataset.t=t;a.href='#';a.removeAttribute('title')}else a.replaceWith(...a.childNodes)});
+    intro(d);
+    return d;
+  }
+  const L=letters()[st.k],R=st.r,no=new Set([...st.used,art.title].map(plain));
+  const good=w=>fits(w,L,R)&&!no.has(plain(w));
+  const have=new Set();
+  /* 1. les vrais liens de l'article qui conviennent */
+  d.querySelectorAll('a').forEach(a=>{
+    const t=target(a),w=a.textContent.trim();
+    if(t&&!a.querySelector('img')&&good(w)&&!no.has(plain(shown(t)))){a.replaceWith(link(t,w));have.add(plain(w))}
+    else a.replaceWith(...a.childNodes);
+  });
+  d.normalize();
+  /* 2. les mots du texte qui ont eux-mêmes un article */
+  const nodes=[],words=new Map(),walk=document.createTreeWalker(d,NodeFilter.SHOW_TEXT);
+  for(let n;n=walk.nextNode();){
+    if(!n.parentElement.closest('p,li,dd')||n.parentElement.closest('a,style,table'))continue;
+    nodes.push(n);
+    for(const [w] of n.data.matchAll(/[\p{L}]+(-[\p{L}]+)*/gu)){
+      const lo=w.toLowerCase();
+      if(w.length>4&&good(w)&&!STOP.has(lo)&&!/(aient|ait|èrent)$/.test(lo)&&!have.has(plain(w))&&!words.has(lo))words.set(lo,w);
+    }
+  }
+  const list=[...words.values()];
+  /* 3. les articles proches du thème, trouvés par la recherche de Wikipédia */
+  const find=async()=>{
+    const [x,y]=await Promise.all([near(art.title,L,R),near(st.theme,L,R)]),out=x.concat(y);
+    const n=()=>new Set([...out.map(shown).filter(good).map(plain),...have]).size;
+    if(n()<6&&stock[L+R])out.push(...await within(stock[L+R],n()?6000:25000));
+    if(!n())out.push(...await deep('',L,R));
+    return out;
+  };
+  const [ok,rel]=await Promise.all([list.length?existing(list):new Map(),find()]);
+  const low=new Map([...ok].map(([w,t])=>[w.toLowerCase(),t]));
+  for(const n of nodes){
+    const parts=[];let at=0;
+    for(const m of n.data.matchAll(/[\p{L}]+(-[\p{L}]+)*/gu)){
+      const lo=m[0].toLowerCase(),t=low.get(lo);
+      if(!t||have.has(plain(lo))||no.has(plain(t)))continue;
+      have.add(plain(lo));parts.push(n.data.slice(at,m.index),link(t,m[0]));at=m.index+m[0].length;
+    }
+    if(parts.length)n.replaceWith(...parts,n.data.slice(at));
+  }
+  const extra=[],seen=new Set();
+  for(const t of rel){const w=shown(t),p=plain(w);if(good(w)&&!seen.has(p)&&extra.length<10){seen.add(p);extra.push(link(t,w))}}
+  if(extra.length){
+    const box=document.createElement('div');box.className='cx';
+    const b=document.createElement('b');b.textContent='Articles connexes';box.append(b);
+    extra.forEach(a=>box.append(a,' '));
+    const p=intro(d);
+    p?p.after(box):(d.querySelector('.mw-parser-output')||d).prepend(box);
+  }
+  return d;
+}
+
+/* ---------- Sortie propre ----------
+   On remonte toutes les étapes en les marquant, puis le vrai article remplace la première.
+   Retour ne ramène plus ici, et Avancer renvoie aussi vers le vrai Wikipédia.
+   L'historique du navigateur, lui, garde l'adresse : une page ne peut pas l'effacer. */
+let out=null;
+const wiki=t=>'https://fr.wikipedia.org/wiki/'+encodeURIComponent(t.replace(/ /g,'_'));
+function leave(){
+  const d=(history.state&&history.state.d)||0;
+  try{history.replaceState({out,d},'')}catch(e){}
+  if(d>0)history.back();else location.replace(wiki(out));
+}
+function finish(t){
+  turn++;prep++;out=t;S=null;$('bar').className='on';
+  store('sessionStorage',null);store('localStorage',null);cfg={w:'',r:3,f:1};
+  leave();
+}
+
+/* ---------- Navigation ---------- */
+let S=null,turn=0;
+const save=()=>{if(S)try{history.replaceState({...S,y:scrollY},'')}catch(e){}};
+function message(t){const p=document.createElement('p');p.textContent=t;$('m').replaceChildren(p)}
+async function show(st,y=0){
+  const me=++turn;
+  $('bar').className='on';
+  try{
+    const art=await article(st.t);
+    if(me!==turn)return;
+    if(!art){message('Aucun article ne correspond à cette recherche.');return}
+    st.t=art.title;
+    const d=await build(art,st);
+    if(me!==turn)return;
+    S=st;
+    const h=document.createElement('h1');h.textContent=art.title;
+    $('m').replaceChildren(h,...d.childNodes);
+    document.title=art.title;
+    const a=document.createElement('a');a.href=wiki(art.title);a.textContent='« '+art.title+' »';
+    $('src').replaceChildren('Texte de ',a,' sur Wikipédia, CC BY-SA 4.0. Lecteur non officiel, présentation et liens adaptés.');
+    save();scrollTo(0,y);
+    if(!st.on&&letters())prepare(art.title,cfg.r);
+  }catch(e){if(me===turn)message('La page n’a pas pu être chargée. Vérifiez la connexion puis réessayez.')}
+  finally{if(me===turn)$('bar').className=''}
+}
+function go(st){save();st.d=((history.state&&history.state.d)||0)+1;try{history.pushState(st,'')}catch(e){}show(st)}
+function home(){
+  turn++;S=null;$('bar').className='';$('q').value='';document.title='Encyclopédie';$('src').textContent='';
+  $('m').innerHTML='<div class="home"><h1>Wikipédia</h1><p>L’encyclopédie libre</p></div>';
+}
+$('f').onsubmit=e=>{
+  e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('q').value='';
+  go({t:q,on:false,k:0,used:[],theme:q,r:cfg.r});
+};
+$('m').onclick=e=>{
+  if(out)return;
+  const a=e.target.closest('a');if(!a)return;e.preventDefault();
+  if(!a.dataset.t||!S||$('bar').className)return;
+  const n={...S,t:a.dataset.t};delete n.y;
+  if(!S.on){n.on=!!letters();n.k=0;n.used=[];n.r=cfg.r;n.theme=S.t}
+  else if(S.k<letters().length){n.k=S.k+1;n.used=[...S.used,a.textContent];if(cfg.f&&n.k===letters().length)return finish(n.t)}
+  go(n);
+};
+addEventListener('popstate',e=>out?leave():e.state&&e.state.t?show(e.state,e.state.y||0):home());
+
+/* ---------- Gestes secrets sur le titre du site ---------- */
+let taps=0,tt,hold,held;
+const logo=$('logo');
+logo.oncontextmenu=e=>e.preventDefault();
+logo.onpointerdown=()=>{held=false;hold=setTimeout(()=>{held=true;taps=0;settings()},900)};
+logo.onpointerleave=logo.onpointercancel=()=>clearTimeout(hold);
+logo.onpointerup=()=>{
+  clearTimeout(hold);if(held)return;
+  taps++;clearTimeout(tt);
+  tt=setTimeout(()=>{if(taps>=2&&taps<=6){setRank(taps);if(S&&!S.on&&letters())prepare(S.t,cfg.r);navigator.vibrate&&navigator.vibrate(40)}taps=0},700);
+};
+for(let i=2;i<=6;i++)$('sr').add(new Option(i+'e lettre',i));
+function info(){
+  const w=plain($('sw').value).replace(/[^A-Z]/g,'');
+  $('info').textContent=w?`Le spectateur choisira ${w.length} mots, pour ${[...w].join(' - ')}.`:'Sans mot, la page se comporte comme une encyclopédie normale.';
+}
+$('sw').oninput=info;
+function settings(){$('sw').value=cfg.w;$('sr').value=cfg.r;$('sf').checked=!!cfg.f;$('linkbox').hidden=!location.protocol.startsWith('http');info();$('set').hidden=false}
+const read=()=>({w:$('sw').value.trim(),r:+$('sr').value,f:+$('sf').checked});
+$('ok').onclick=()=>{cfg=read();setRank(cfg.r);store('sessionStorage',null);store('localStorage',cfg);$('set').hidden=true;try{history.replaceState({d:(history.state&&history.state.d)||0},'')}catch(e){}home()};
+$('no').onclick=()=>{$('set').hidden=true};
+$('wipe').onclick=()=>finish(S?S.t:'Wikipédia:Accueil principal');
+$('cp').onclick=async()=>{
+  const u=location.origin+location.pathname+'#'+b64(JSON.stringify(read()));
+  try{await navigator.clipboard.writeText(u);$('cp').textContent='Lien copié'}catch(e){prompt('Lien préparé',u)}
+};
+
+/* ---------- Démarrage ---------- */
+const valid=c=>c&&typeof c.w==='string'&&c.r>=2&&c.r<=6;
+let c=null;
+if(location.hash.length>1){
+  try{c=JSON.parse(unb64(location.hash.slice(1)))}catch(e){}
+  if(valid(c))store('sessionStorage',c);
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+c=[c,store('sessionStorage'),store('localStorage')].find(valid);
+if(c)cfg={w:c.w.slice(0,14),r:c.r,f:c.f===0?0:1};
+setRank(cfg.r);
+if(history.state&&history.state.out)location.replace(wiki(history.state.out));
+else if(history.state&&history.state.t)show({...history.state},history.state.y||0);
+else{try{history.replaceState({d:0},'')}catch(e){}home()}
+</script>
+</body>
+</html>
