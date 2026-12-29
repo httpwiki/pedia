@@ -301,7 +301,7 @@ async function show(st,y=0){
     const a=document.createElement('a');a.href=wiki(art.title);a.textContent='« '+art.title+' »';
     $('src').replaceChildren('Texte de ',a,' sur Wikipédia, CC BY-SA 4.0. Lecteur non officiel, présentation et liens adaptés.');
     save();scrollTo(0,y);
-    if(!st.on&&letters())prepare(art.title,cfg.r);
+    if(st.s&&!st.on&&letters())prepare(art.title,cfg.r);
   }catch(e){if(me===turn)message('La page n’a pas pu être chargée. Vérifiez la connexion puis réessayez.')}
   finally{if(me===turn)$('bar').className=''}
 }
@@ -328,16 +328,17 @@ function home(){
 }
 $('f').onsubmit=e=>{
   e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').blur();$('q').value='';
-  go({t:q,on:false,k:0,used:[],theme:q,r:cfg.r});
+  go({t:q,s:true,on:false,k:0,used:[],theme:q,r:cfg.r});
 };
 $('m').onclick=e=>{
   if(out)return;
   const a=e.target.closest('a');if(!a)return;e.preventDefault();
   if(!a.dataset.t||$('bar').className)return;
-  /* Depuis l'accueil, un article s'ouvre comme un thème cherché : le tour n'est pas activé */
-  if(!S)return go({t:a.dataset.t,on:false,k:0,used:[],theme:a.dataset.t,r:cfg.r});
+  /* Le tour s'active par une recherche dans la barre, puis un clic sur un lien.
+     Sans recherche, on navigue normalement, aussi longtemps qu'on veut */
+  if(!S)return go({t:a.dataset.t,s:false,on:false,k:0,used:[],theme:a.dataset.t,r:cfg.r});
   const n={...S,t:a.dataset.t};delete n.y;
-  if(!S.on){n.on=!!letters();n.k=0;n.used=[];n.r=cfg.r;n.theme=S.t}
+  if(!S.on){n.on=S.s&&!!letters();n.k=0;n.used=[];n.r=cfg.r;n.theme=S.t}
   else if(S.k<letters().length){n.k=S.k+1;n.used=[...S.used,a.textContent];if(n.k===letters().length)return finish(n.t,cfg.f)}
   go(n);
 };
@@ -352,7 +353,7 @@ logo.onpointerleave=logo.onpointercancel=()=>clearTimeout(hold);
 logo.onpointerup=()=>{
   clearTimeout(hold);if(held)return;
   taps++;clearTimeout(tt);
-  tt=setTimeout(()=>{if(taps>=2&&taps<=6){setRank(taps);if(S&&!S.on&&letters())prepare(S.t,cfg.r);navigator.vibrate&&navigator.vibrate(40)}taps=0},700);
+  tt=setTimeout(()=>{if(taps>=2&&taps<=6){setRank(taps);if(S&&S.s&&!S.on&&letters())prepare(S.t,cfg.r);navigator.vibrate&&navigator.vibrate(40)}taps=0},700);
 };
 for(let i=2;i<=6;i++)$('sr').add(new Option(i+'e lettre',i));
 function info(){
