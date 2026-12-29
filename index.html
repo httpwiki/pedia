@@ -63,8 +63,8 @@ footer{border-top:1px solid #c8ccd1;background:#f8f9fa;color:#54595d;font-size:1
 <label for="sw">Mot ou prénom à révéler</label><input id="sw" autocomplete="off" autocapitalize="words" maxlength="14">
 <label for="sr">Rang de la lettre dans chaque mot</label><select id="sr"></select>
 <small id="info"></small>
-<label class="ck"><input id="sf" type="checkbox"> Finir sur le vrai Wikipédia et effacer les réglages</label>
-<small>Décoche pour répéter sans ressaisir le mot.</small>
+<label class="ck"><input id="sf" type="checkbox"> Effacer les réglages à la fin du tour</label>
+<small>Décoche pour garder le mot et recommencer. Dans les deux cas, le tour finit sur le vrai Wikipédia.</small>
 <button class="p" id="ok">Enregistrer et recommencer</button><button id="no">Fermer</button>
 <div id="linkbox"><button id="cp">Copier le lien préparé</button><small>Ce lien ouvre la page déjà réglée sur un autre téléphone. Le mot disparaît de l'adresse dès l'ouverture.</small></div>
 <button id="wipe">Tout effacer et passer au vrai Wikipédia</button>
@@ -264,9 +264,9 @@ function leave(){
   try{history.replaceState({out,d},'')}catch(e){}
   if(d>0)history.back();else location.replace(wiki(out));
 }
-function finish(t){
+function finish(t,wipe){
   turn++;prep++;out=t;S=null;$('bar').className='on';
-  store('sessionStorage',null);store('localStorage',null);cfg={w:'',r:3,f:1};
+  if(wipe){store('sessionStorage',null);store('localStorage',null);cfg={w:'',r:3,f:1}}
   leave();
 }
 
@@ -310,7 +310,7 @@ $('m').onclick=e=>{
   if(!a.dataset.t||!S||$('bar').className)return;
   const n={...S,t:a.dataset.t};delete n.y;
   if(!S.on){n.on=!!letters();n.k=0;n.used=[];n.r=cfg.r;n.theme=S.t}
-  else if(S.k<letters().length){n.k=S.k+1;n.used=[...S.used,a.textContent];if(cfg.f&&n.k===letters().length)return finish(n.t)}
+  else if(S.k<letters().length){n.k=S.k+1;n.used=[...S.used,a.textContent];if(n.k===letters().length)return finish(n.t,cfg.f)}
   go(n);
 };
 addEventListener('popstate',e=>out?leave():e.state&&e.state.t?show(e.state,e.state.y||0):home());
@@ -336,7 +336,7 @@ function settings(){$('sw').value=cfg.w;$('sr').value=cfg.r;$('sf').checked=!!cf
 const read=()=>({w:$('sw').value.trim(),r:+$('sr').value,f:+$('sf').checked});
 $('ok').onclick=()=>{cfg=read();setRank(cfg.r);store('sessionStorage',null);store('localStorage',cfg);$('set').hidden=true;try{history.replaceState({d:(history.state&&history.state.d)||0},'')}catch(e){}home()};
 $('no').onclick=()=>{$('set').hidden=true};
-$('wipe').onclick=()=>finish(S?S.t:'Wikipédia:Accueil principal');
+$('wipe').onclick=()=>finish(S?S.t:'Wikipédia:Accueil principal',true);
 $('cp').onclick=async()=>{
   const u=location.origin+location.pathname+'#'+b64(JSON.stringify(read()));
   try{await navigator.clipboard.writeText(u);$('cp').textContent='Lien copié'}catch(e){prompt('Lien préparé',u)}
