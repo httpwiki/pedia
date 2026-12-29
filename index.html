@@ -75,6 +75,8 @@ footer{border-top:1px solid #c8ccd1;background:#f8f9fa;color:#54595d;font-size:1
 <small id="info"></small>
 <label class="ck"><input id="sf" type="checkbox"> Effacer les réglages à la fin du tour</label>
 <small>Décoche pour garder le mot et recommencer. Dans les deux cas, le tour finit sur le vrai Wikipédia.</small>
+<label class="ck"><input id="se" type="checkbox"> Plein écran pendant le tour</label>
+<small>Cache la barre d'adresse dès la recherche. Sans effet sur iPhone.</small>
 <button class="p" id="ok">Enregistrer et recommencer</button><button id="no">Fermer</button>
 <div id="linkbox"><button id="cp">Copier le lien préparé</button><small>Ce lien ouvre la page déjà réglée sur un autre téléphone. Le mot disparaît de l'adresse dès l'ouverture.</small></div>
 <button id="wipe">Tout effacer et passer au vrai Wikipédia</button>
@@ -87,7 +89,7 @@ const $=id=>document.getElementById(id);
 const KEY='enc';
 
 /* ---------- Réglages ---------- */
-let cfg={w:'',r:3,f:1};
+let cfg={w:'',r:3,f:1,e:1};
 const store=(s,v)=>{try{return v===undefined?JSON.parse(window[s].getItem(KEY)):v===null?window[s].removeItem(KEY):window[s].setItem(KEY,JSON.stringify(v))}catch(e){return null}};
 const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)));
@@ -276,7 +278,8 @@ function leave(){
 }
 function finish(t,wipe){
   turn++;prep++;out=t;S=null;$('bar').className='on';
-  if(wipe){store('sessionStorage',null);store('localStorage',null);cfg={w:'',r:3,f:1}}
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+  if(wipe){store('sessionStorage',null);store('localStorage',null);cfg={w:'',r:3,f:1,e:1}}
   leave();
 }
 
@@ -305,7 +308,13 @@ async function show(st,y=0){
   }catch(e){if(me===turn)message('La page n’a pas pu être chargée. Vérifiez la connexion puis réessayez.')}
   finally{if(me===turn)$('bar').className=''}
 }
-function go(st){save();st.d=((history.state&&history.state.d)||0)+1;try{history.pushState(st,'')}catch(e){}show(st)}
+/* Le navigateur n'accepte le plein écran que juste après un geste : recherche ou clic sur un lien */
+function full(){
+  const h=document.documentElement;
+  if(!cfg.e||!letters()||document.fullscreenElement||!h.requestFullscreen)return;
+  try{Promise.resolve(h.requestFullscreen({navigationUI:'hide'})).catch(()=>{})}catch(e){}
+}
+function go(st){full();save();st.d=((history.state&&history.state.d)||0)+1;try{history.pushState(st,'')}catch(e){}show(st)}
 const plug=d=>d.querySelectorAll('a').forEach(a=>{const t=target(a);if(t){a.dataset.t=t;a.href='#';a.removeAttribute('title')}else a.replaceWith(...a.childNodes)});
 /* Les rubriques du jour du vrai accueil. Sans réseau, l'accueil reste simplement nu */
 async function daily(me){
@@ -361,8 +370,8 @@ function info(){
   $('info').textContent=w?`Le spectateur choisira ${w.length} mots, pour ${[...w].join(' - ')}.`:'Sans mot, la page se comporte comme une encyclopédie normale.';
 }
 $('sw').oninput=info;
-function settings(){$('sw').value=cfg.w;$('sr').value=cfg.r;$('sf').checked=!!cfg.f;$('linkbox').hidden=!location.protocol.startsWith('http');info();$('set').hidden=false}
-const read=()=>({w:$('sw').value.trim(),r:+$('sr').value,f:+$('sf').checked});
+function settings(){$('sw').value=cfg.w;$('sr').value=cfg.r;$('sf').checked=!!cfg.f;$('se').checked=!!cfg.e;$('linkbox').hidden=!location.protocol.startsWith('http');info();$('set').hidden=false}
+const read=()=>({w:$('sw').value.trim(),r:+$('sr').value,f:+$('sf').checked,e:+$('se').checked});
 $('ok').onclick=()=>{cfg=read();setRank(cfg.r);store('sessionStorage',null);store('localStorage',cfg);$('set').hidden=true;try{history.replaceState({d:(history.state&&history.state.d)||0},'')}catch(e){}home()};
 $('no').onclick=()=>{$('set').hidden=true};
 $('wipe').onclick=()=>finish(S?S.t:'Wikipédia:Accueil principal',true);
@@ -380,7 +389,7 @@ if(location.hash.length>1){
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 }
 c=[c,store('sessionStorage'),store('localStorage')].find(valid);
-if(c)cfg={w:c.w.slice(0,14),r:c.r,f:c.f===0?0:1};
+if(c)cfg={w:c.w.slice(0,14),r:c.r,f:c.f===0?0:1,e:c.e===0?0:1};
 setRank(cfg.r);
 if(history.state&&history.state.out)location.replace(wiki(history.state.out));
 else if(history.state&&history.state.t)show({...history.state},history.state.y||0);
